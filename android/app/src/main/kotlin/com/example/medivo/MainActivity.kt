@@ -1,4 +1,4 @@
-package com.example.medivo
+package bd.medivo.app
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

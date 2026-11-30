@@ -6,6 +6,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/models/app_user.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../shared/widgets/medivo_logo.dart';
 import '../../shared/widgets/status_chip.dart';
 import 'offline_banner.dart';
@@ -161,6 +162,7 @@ class _Header extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.mc;
     final lock = ref.watch(appLockProvider);
+    final mode = ref.watch(themeModeProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
       child: Row(
@@ -181,10 +183,17 @@ class _Header extends ConsumerWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             onSelected: (v) async {
               final lockCtl = ref.read(appLockProvider.notifier);
+              final theme = ref.read(themeModeProvider.notifier);
               if (v == 'out') {
                 ref.read(authControllerProvider.notifier).signOut();
               } else if (v == 'lock') {
                 lockCtl.lock();
+              } else if (v == 'theme_dark') {
+                theme.set(ThemeMode.dark);
+              } else if (v == 'theme_light') {
+                theme.set(ThemeMode.light);
+              } else if (v == 'theme_system') {
+                theme.set(ThemeMode.system);
               } else if (v == 'bio') {
                 final ok = await lockCtl.setEnabled(!lock.enabled);
                 if (!context.mounted || ok) return;
@@ -212,6 +221,28 @@ class _Header extends ConsumerWidget {
                   checked: lock.enabled,
                   child: const Text('Biometric unlock'),
                 ),
+              PopupMenuItem<String>(
+                enabled: false,
+                height: 30,
+                child: Text('Appearance',
+                    style: TextStyle(color: c.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+              CheckedPopupMenuItem<String>(
+                value: 'theme_dark',
+                checked: mode == ThemeMode.dark,
+                child: const Text('Dark'),
+              ),
+              CheckedPopupMenuItem<String>(
+                value: 'theme_light',
+                checked: mode == ThemeMode.light,
+                child: const Text('Light'),
+              ),
+              CheckedPopupMenuItem<String>(
+                value: 'theme_system',
+                checked: mode == ThemeMode.system,
+                child: const Text('Match device'),
+              ),
+              const PopupMenuDivider(),
               const PopupMenuItem<String>(value: 'lock', child: Text('Lock now')),
               const PopupMenuItem<String>(value: 'out', child: Text('Sign out')),
             ],

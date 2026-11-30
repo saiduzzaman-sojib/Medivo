@@ -12,6 +12,7 @@ import 'core/offline/offline_status.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/secure_session_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/auth/idle_guard.dart';
 
 Future<void> main() async {
@@ -42,11 +43,14 @@ Future<void> main() async {
     }
   });
 
-  runApp(const ProviderScope(child: MedivoApp()));
+  final savedTheme = await loadSavedThemeMode();
+  runApp(
+    ProviderScope(
+      overrides: [initialThemeModeProvider.overrideWithValue(savedTheme)],
+      child: const MedivoApp(),
+    ),
+  );
 }
-
-/// App-wide theme mode. Dark by default, switchable later from Settings.
-final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.dark);
 
 class MedivoApp extends ConsumerWidget {
   const MedivoApp({super.key});

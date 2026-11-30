@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No secrets in the code
+        run: |
+          if grep -rIn --include='*.dart' --include='*.json' --include='*.kts' --include='*.plist' \
+               -E 'service_role|sb_secret_|eyJ[A-Za-z0-9_-]{20,}\.' lib env android ios web 2>/dev/null; then
+            echo "A possible secret was found. Remove it and rotate the key."
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
