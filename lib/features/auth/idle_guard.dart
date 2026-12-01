@@ -4,8 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/security/app_lock.dart';
+import '../../shared/widgets/medivo_logo.dart';
 
-/// Wraps the whole app. Locks it after idle time or a long time in the background.
+/// Key of the cover, so tests can find it.
+const ValueKey<String> privacyCoverKey = ValueKey<String>('privacy-cover');
+
+/// Wraps the whole app.
+///  - Locks it after idle time or a long time in the background.
+///  - Hides the screen while the app is not in the foreground, so the app
+///    switcher never shows stock values or reports.
 class IdleGuard extends ConsumerStatefulWidget {
   const IdleGuard({super.key, required this.child});
 
@@ -18,6 +25,7 @@ class IdleGuard extends ConsumerStatefulWidget {
 class _IdleGuardState extends ConsumerState<IdleGuard> with WidgetsBindingObserver {
   Timer? _timer;
   DateTime? _pausedAt;
+  bool _covered = false;
 
   @override
   void initState() {
@@ -43,6 +51,9 @@ class _IdleGuardState extends ConsumerState<IdleGuard> with WidgetsBindingObserv
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final away = state != AppLifecycleState.resumed;
+    if (away != _covered) setState(() => _covered = away);
+
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _pausedAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
@@ -61,7 +72,20 @@ class _IdleGuardState extends ConsumerState<IdleGuard> with WidgetsBindingObserv
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _restart(),
       onPointerMove: (_) => _restart(),
-      child: widget.child,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          if (_covered)
+            Positioned.fill(
+              child: ColoredBox(
+                key: privacyCoverKey,
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: const Center(child: MedivoLogo(size: 96)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
