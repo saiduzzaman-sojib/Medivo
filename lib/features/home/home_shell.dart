@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/models/app_user.dart';
 import '../../core/security/app_lock.dart';
+import '../../core/security/biometric_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../shared/widgets/medivo_logo.dart';
@@ -56,7 +57,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       builder: (ctx) => AlertDialog(
         title: const Text('Turn on biometric unlock?'),
         content: const Text(
-          'Use your fingerprint or face to reopen MEDIVO quickly after it locks. '
+          'Use Face ID, your fingerprint or the phone passcode to reopen MEDIVO quickly after it locks. '
           'You can change this later from the account menu.',
         ),
         actions: [
@@ -72,8 +73,25 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ],
       ),
     );
+    if (!mounted) {
+      _asking = false;
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
     if (yes == true) {
-      await notifier.setEnabled(true);
+      final r = await notifier.setEnabled(true);
+      if (r == BiometricOutcome.success) {
+        messenger.showSnackBar(const SnackBar(content: Text('Biometric unlock is on')));
+      } else {
+        // Do not ask again this time, but do not stop asking for good either.
+        notifier.dismissOffer(remember: false);
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 6),
+            content: Text(r.message ?? 'Biometric unlock could not be turned on.'),
+          ),
+        );
+      }
     } else {
       notifier.dismissOffer();
     }
@@ -195,10 +213,18 @@ class _Header extends ConsumerWidget {
               } else if (v == 'theme_system') {
                 theme.set(ThemeMode.system);
               } else if (v == 'bio') {
-                final ok = await lockCtl.setEnabled(!lock.enabled);
-                if (!context.mounted || ok) return;
+                final wasOn = lock.enabled;
+                final r = await lockCtl.setEnabled(!wasOn);
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Biometric check was not completed.')),
+                  SnackBar(
+                    duration: const Duration(seconds: 5),
+                    content: Text(
+                      r == BiometricOutcome.success
+                          ? (wasOn ? 'Biometric unlock is off' : 'Biometric unlock is on')
+                          : (r.message ?? 'Biometric unlock could not be changed.'),
+                    ),
+                  ),
                 );
               }
             },

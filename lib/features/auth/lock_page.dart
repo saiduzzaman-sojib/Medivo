@@ -54,10 +54,29 @@ class _LockPageState extends ConsumerState<LockPage> {
         child: Center(child: CircularProgressIndicator()),
       );
     } else if (lock.canUnlockWithBiometric) {
-      body = FilledButton.icon(
-        onPressed: _busy ? null : _unlock,
-        icon: const Icon(Icons.fingerprint_rounded),
-        label: const Text('Unlock with fingerprint or face'),
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: _busy ? null : _unlock,
+            icon: const Icon(Icons.fingerprint_rounded),
+            label: const Text('Unlock with Face ID or fingerprint'),
+          ),
+          if (lock.error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              lock.error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.danger, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'If it does not work, you can also sign in again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 12.5),
+          ),
+        ],
       );
     } else {
       body = Column(

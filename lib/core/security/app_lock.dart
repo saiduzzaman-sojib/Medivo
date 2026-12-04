@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_controller.dart';
 import 'biometric_service.dart';
@@ -22,6 +24,7 @@ class AppLockState {
     this.available = false,
     this.enabled = false,
     this.offer = false,
+    this.error,
   });
 
   /// The screen is hidden behind the lock page.
@@ -30,7 +33,7 @@ class AppLockState {
   /// The biometric check at start-up has finished.
   final bool checked;
 
-  /// The phone has biometrics set up.
+  /// The phone can check the person (Face ID, fingerprint or passcode).
   final bool available;
 
   /// The person turned biometric unlock on.
@@ -38,6 +41,9 @@ class AppLockState {
 
   /// Ask the person once whether to turn biometric unlock on.
   final bool offer;
+
+  /// The reason the last check failed, in plain words.
+  final String? error;
 
   bool get canUnlockWithBiometric => available && enabled;
 
@@ -47,6 +53,8 @@ class AppLockState {
     bool? available,
     bool? enabled,
     bool? offer,
+    String? error,
+    bool clearError = false,
   }) {
     return AppLockState(
       locked: locked ?? this.locked,
@@ -54,6 +62,7 @@ class AppLockState {
       available: available ?? this.available,
       enabled: enabled ?? this.enabled,
       offer: offer ?? this.offer,
+      error: clearError ? null : (error ?? this.error),
     );
   }
 }
@@ -64,14 +73,32 @@ final biometricServiceProvider = Provider<BiometricService>((ref) => BiometricSe
 ///  - A saved session found at start-up is locked until the person unlocks it.
 ///  - Idle time and long background time lock the app.
 ///  - Without a working biometric, the only way back in is a full sign-in.
+///
+/// The "biometric is on" choice is not a secret, so it is kept in plain app
+/// preferences. (The Keychain refused to save it on some phones.)
 class AppLockController extends Notifier<AppLockState> {
-  static const _store = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
-  );
-
   String? _userId;
 
-  String _key(String id) => 'medivo_biometric_$id';
+  String _enabledKey(String id) => 'medivo_biometric_$id';
+  String _declinedKey(String id) => 'medivo_biometric_declined_$id';
+
+  Future<bool> _flag(String key) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return p.getBool(key) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _setFlag(String key, bool value) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return await p.setBool(key, value);
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   AppLockState build() {
@@ -97,19 +124,18 @@ class AppLockController extends Notifier<AppLockState> {
 
     final available = await ref.read(biometricServiceProvider).isAvailable();
     var enabled = false;
+    var declined = false;
     if (available) {
-      try {
-        enabled = (await _store.read(key: _key(user.id))) == '1';
-      } catch (_) {
-        enabled = false;
-      }
+      enabled = await _flag(_enabledKey(user.id));
+      declined = await _flag(_declinedKey(user.id));
     }
     if (_userId != user.id) return; // signed out in the meantime
     state = state.copyWith(
       checked: true,
       available: available,
       enabled: enabled,
-      offer: !restored && available && !enabled,
+      // Ask only on a fresh sign-in, and never again after "Not now".
+      offer: !restored && available && !enabled && !declined,
     );
   }
 
@@ -119,33 +145,46 @@ class AppLockController extends Notifier<AppLockState> {
     state = state.copyWith(locked: true);
   }
 
-  Future<bool> unlockWithBiometric() async {
-    if (!state.canUnlockWithBiometric) return false;
-    final ok = await ref.read(biometricServiceProvider).authenticate('Unlock MEDIVO');
-    if (ok) state = state.copyWith(locked: false);
-    return ok;
+  Future<BiometricOutcome> unlockWithBiometric() async {
+    if (!state.canUnlockWithBiometric) return BiometricOutcome.failed;
+    final r = await ref.read(biometricServiceProvider).authenticate('Unlock MEDIVO');
+    if (r == BiometricOutcome.success) {
+      state = state.copyWith(locked: false, clearError: true);
+    } else if (r != BiometricOutcome.cancelled) {
+      state = state.copyWith(error: r.message);
+    }
+    return r;
   }
 
-  /// Turning it on needs one successful biometric check first.
-  Future<bool> setEnabled(bool value) async {
+  /// Turning it on needs one successful check first. Returns what happened,
+  /// so the screen can tell the person why it did not work.
+  Future<BiometricOutcome> setEnabled(bool value) async {
     final id = _userId;
-    if (id == null) return false;
+    if (id == null) return BiometricOutcome.failed;
     if (value) {
-      final ok = await ref
+      final r = await ref
           .read(biometricServiceProvider)
           .authenticate('Turn on biometric unlock for MEDIVO');
-      if (!ok) return false;
+      if (r != BiometricOutcome.success) {
+        state = state.copyWith(error: r.message);
+        return r;
+      }
     }
-    try {
-      await _store.write(key: _key(id), value: value ? '1' : '0');
-    } catch (_) {
-      return false;
+    final saved = await _setFlag(_enabledKey(id), value);
+    if (!saved) {
+      state = state.copyWith(error: BiometricOutcome.failed.message);
+      return BiometricOutcome.failed;
     }
-    state = state.copyWith(enabled: value, offer: false);
-    return true;
+    state = state.copyWith(enabled: value, offer: false, clearError: true);
+    return BiometricOutcome.success;
   }
 
-  void dismissOffer() => state = state.copyWith(offer: false);
+  /// [remember] true means "do not ask me again" (the person said Not now).
+  void dismissOffer({bool remember = true}) {
+    final id = _userId;
+    state = state.copyWith(offer: false);
+    if (remember && id != null) unawaited(_setFlag(_declinedKey(id), true));
+  }
 
   /// Only for development on simulators and the web.
   void debugUnlock() {
