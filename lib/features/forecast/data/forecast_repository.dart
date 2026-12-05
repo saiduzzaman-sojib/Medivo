@@ -1,13 +1,24 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/network/rpc_result.dart';
+import 'package:medivo/core/network/error_text.dart';
+import 'package:medivo/core/network/rpc_result.dart';
 import 'forecast_models.dart';
 
 /// Every change goes through a database function that checks the role again.
+/// A failure is returned as a normal answer with the real reason, instead of
+/// being thrown and hidden behind one general message.
 class ForecastRepository {
   ForecastRepository(this._client);
 
   final SupabaseClient _client;
+
+  Future<RpcResult> _call(String function, Map<String, dynamic> params) async {
+    try {
+      return RpcResult.fromRaw(await _client.rpc(function, params: params));
+    } catch (e) {
+      return RpcResult(ok: false, status: 500, message: describeError(e));
+    }
+  }
 
   Future<RpcResult> start({
     required String medicineId,
@@ -17,8 +28,8 @@ class ForecastRepository {
     required String inputHash,
     String? assumption,
     Map<String, dynamic> params = const {},
-  }) async {
-    final raw = await _client.rpc('start_forecast_run', params: {
+  }) {
+    return _call('start_forecast_run', {
       'p_medicine': medicineId,
       'p_branch': branchId,
       'p_horizon': horizon,
@@ -27,28 +38,24 @@ class ForecastRepository {
       'p_assumption': assumption,
       'p_params': params,
     });
-    return RpcResult.fromRaw(raw);
   }
 
-  Future<RpcResult> begin(String runId) async =>
-      RpcResult.fromRaw(await _client.rpc('begin_forecast_run', params: {'p_run': runId}));
+  Future<RpcResult> begin(String runId) => _call('begin_forecast_run', {'p_run': runId});
 
   Future<RpcResult> complete(
     String runId,
     List<ForecastPoint> points,
     ForecastMetrics metrics,
-  ) async {
-    final raw = await _client.rpc('complete_forecast_run', params: {
+  ) {
+    return _call('complete_forecast_run', {
       'p_run': runId,
       'p_points': [for (final p in points) p.toJson()],
       'p_metrics': metrics.toJson(),
     });
-    return RpcResult.fromRaw(raw);
   }
 
-  Future<RpcResult> fail(String runId, String code) async => RpcResult.fromRaw(
-        await _client.rpc('fail_forecast_run', params: {'p_run': runId, 'p_code': code}),
-      );
+  Future<RpcResult> fail(String runId, String code) =>
+      _call('fail_forecast_run', {'p_run': runId, 'p_code': code});
 
   Future<List<RecentRun>> recentRuns({
     required String medicineId,

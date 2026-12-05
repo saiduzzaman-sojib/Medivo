@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:medivo/core/auth/auth_controller.dart';
+import 'package:medivo/core/theme/app_colors.dart';
 import 'package:medivo/features/plan/data/plan_providers.dart';
-
-import '../../core/auth/auth_controller.dart';
-import '../../core/theme/app_colors.dart';
-import '../../shared/widgets/medivo_card.dart';
-import '../security/audit_controller.dart';
-import '../stock/stock_controller.dart';
-import '../stock/widgets/stock_style.dart';
-import 'widgets/plan_cards.dart';
-import 'widgets/plan_tabs.dart';
+import 'package:medivo/features/plan/widgets/plan_cards.dart';
+import 'package:medivo/features/plan/widgets/plan_tabs.dart';
+import 'package:medivo/features/security/audit_controller.dart';
+import 'package:medivo/features/stock/stock_controller.dart';
+import 'package:medivo/features/stock/widgets/stock_style.dart';
+import 'package:medivo/shared/widgets/medivo_card.dart';
 
 class PlanPage extends ConsumerWidget {
   const PlanPage({super.key});
@@ -122,10 +121,22 @@ class PlanPage extends ConsumerWidget {
               const SizedBox(height: 14),
               ApprovalCard(plan: plan),
               const SizedBox(height: 14),
+              // Each label shrinks to fit its segment instead of wrapping onto two lines.
               SegmentedButton<PlanTab>(
                 showSelectedIcon: false,
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+                ),
                 segments: [
-                  for (final t in PlanTab.values) ButtonSegment(value: t, label: Text(t.label)),
+                  for (final t in PlanTab.values)
+                    ButtonSegment(
+                      value: t,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(t.label, maxLines: 1, softWrap: false),
+                      ),
+                    ),
                 ],
                 selected: {tab},
                 onSelectionChanged: (s) => ref.read(planTabProvider.notifier).state = s.first,

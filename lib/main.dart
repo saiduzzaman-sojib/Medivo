@@ -14,6 +14,7 @@ import 'core/storage/secure_session_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/idle_guard.dart';
+import 'shared/widgets/keyboard_dismiss.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +65,9 @@ class MedivoApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeProvider),
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => IdleGuard(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => IdleGuard(
+        child: KeyboardDismiss(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }
