@@ -5,6 +5,7 @@ import 'package:medivo/core/theme/app_colors.dart';
 import 'package:medivo/features/plan/data/plan_providers.dart';
 import 'package:medivo/features/plan/widgets/plan_cards.dart';
 import 'package:medivo/features/plan/widgets/plan_tabs.dart';
+import 'package:medivo/features/plan/widgets/restricted_plan_view.dart';
 import 'package:medivo/features/security/audit_controller.dart';
 import 'package:medivo/features/stock/stock_controller.dart';
 import 'package:medivo/features/stock/widgets/stock_style.dart';
@@ -29,10 +30,12 @@ class PlanPage extends ConsumerWidget {
       ref.invalidate(plansProvider);
       ref.invalidate(transfersProvider);
       ref.invalidate(outcomesProvider);
+      ref.invalidate(branchTransfersProvider);
       ref.invalidate(auditControllerProvider);
+      ref.invalidate(stockControllerProvider);
       try {
-        // ignore: unused_result
-        await ref.refresh(stockControllerProvider.future);
+        // Wait for the new stock so the pull-to-refresh spinner stops at the right time.
+        await ref.read(stockControllerProvider.future);
       } catch (_) {}
     }
 
@@ -53,39 +56,32 @@ class PlanPage extends ConsumerWidget {
       ],
     );
 
-    Widget content;
-    if (data == null) {
-      content = stock.isLoading
-          ? const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          : MedivoCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const ErrorBanner('Could not load stock. Check your connection.'),
-                  const SizedBox(height: 12),
-                  OutlinedButton(onPressed: reload, child: const Text('Try again')),
-                ],
-              ),
-            );
-    } else {
-      content = plans.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.all(40),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-        error: (_, __) => MedivoCard(
+    Widget loadError(String text) => MedivoCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ErrorBanner('Could not load plans. Check your connection.'),
+              ErrorBanner(text),
               const SizedBox(height: 12),
               OutlinedButton(onPressed: reload, child: const Text('Try again')),
             ],
           ),
-        ),
+        );
+
+    const loading = Padding(
+      padding: EdgeInsets.all(40),
+      child: Center(child: CircularProgressIndicator()),
+    );
+
+    Widget content;
+    if (data == null) {
+      content = stock.isLoading ? loading : loadError('Could not load stock. Check your connection.');
+    } else if (!user.allBranches) {
+      // A person who works with some branches only does not see whole-chain plans.
+      content = RestrictedPlanView(user: user, data: data);
+    } else {
+      content = plans.when(
+        loading: () => loading,
+        error: (_, __) => loadError('Could not load plans. Check your connection.'),
         data: (list) {
           final plan = selected.valueOrNull;
           if (plan == null) {
@@ -156,8 +152,11 @@ class PlanPage extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           header,
-          const GenerateCard(),
-          const SizedBox(height: 14),
+          // Generating a plan covers every branch, so it is for head office only.
+          if (user.allBranches) ...[
+            const GenerateCard(),
+            const SizedBox(height: 14),
+          ],
           content,
         ],
       ),
