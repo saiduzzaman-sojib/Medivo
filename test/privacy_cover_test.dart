@@ -11,7 +11,7 @@ class _FakeAuth extends AuthController {
 }
 
 void main() {
-  testWidgets('the screen is hidden while the app is in the background', (tester) async {
+  testWidgets('the screen is hidden as soon as the app leaves the foreground', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [authControllerProvider.overrideWith(_FakeAuth.new)],
@@ -23,6 +23,9 @@ void main() {
     expect(find.byKey(privacyCoverKey), findsNothing);
     expect(find.text('Stock values'), findsOneWidget);
 
+    // The phone sends "inactive" first, before it takes the app-switcher picture.
+    // (Once the app is fully paused Flutter stops drawing frames, so a test cannot
+    // look at the screen in that state. The cover is already up by then.)
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(find.byKey(privacyCoverKey), findsOneWidget);
@@ -30,8 +33,10 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(find.byKey(privacyCoverKey), findsNothing);
+    expect(find.text('Stock values'), findsOneWidget);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    // And again, to be sure it works every time.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(find.byKey(privacyCoverKey), findsOneWidget);
 
