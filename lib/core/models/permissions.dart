@@ -29,6 +29,15 @@ const Map<Role, Set<Permission>> rolePermissions = {
     Permission.approveTransfer,
     Permission.approveRecall,
   },
+  // The administrator sets the system up but does not do the daily work,
+  // so nobody can both configure and approve.
+  Role.admin: {
+    Permission.viewOverview,
+    Permission.viewAudit,
+    Permission.managePeople,
+    Permission.manageBranches,
+    Permission.manageMedicines,
+  },
 };
 
 extension RolePermissions on Role {

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/admin_page.dart';
 import '../../features/auth/lock_page.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/mfa_page.dart';
@@ -13,6 +14,7 @@ import '../../features/plan/plan_page.dart';
 import '../../features/security/security_page.dart';
 import '../../features/stock/stock_page.dart';
 import '../auth/auth_controller.dart';
+import '../models/admin_access.dart';
 import '../security/app_lock.dart';
 
 /// Decides where a person must be, based on how far they got in signing in
@@ -27,6 +29,8 @@ String? redirectFor(AuthState auth, String location, {bool locked = false}) {
       return location == '/mfa' ? null : '/mfa';
     case AuthStage.ready:
       if (locked) return location == '/locked' ? null : '/locked';
+      // The Admin tab exists only for people who may administer.
+      if (location == '/admin' && !canAdminister(auth.user)) return '/home';
       if (const {'/login', '/splash', '/mfa', '/locked'}.contains(location)) {
         return '/home';
       }
@@ -76,6 +80,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/security', builder: (context, state) => const SecurityPage()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/admin', builder: (context, state) => const AdminPage()),
           ]),
         ],
       ),

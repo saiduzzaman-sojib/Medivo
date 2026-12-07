@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/models/admin_access.dart';
 import '../../core/models/app_user.dart';
 import '../../core/security/app_lock.dart';
 import '../../core/security/biometric_service.dart';
@@ -13,18 +14,24 @@ import '../../shared/widgets/status_chip.dart';
 import 'offline_banner.dart';
 
 class _Dest {
-  const _Dest(this.label, this.icon, this.selectedIcon);
+  const _Dest(this.label, this.icon, this.selectedIcon, this.branch, {this.adminOnly = false});
   final String label;
   final IconData icon;
   final IconData selectedIcon;
+
+  /// Which branch of the router this tab opens.
+  final int branch;
+  final bool adminOnly;
 }
 
-const _dests = <_Dest>[
-  _Dest('Overview', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded),
-  _Dest('Stock', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
-  _Dest('Forecast', Icons.show_chart_rounded, Icons.show_chart_rounded),
-  _Dest('Plan', Icons.fact_check_outlined, Icons.fact_check_rounded),
-  _Dest('Security', Icons.shield_outlined, Icons.shield_rounded),
+const _allDests = <_Dest>[
+  _Dest('Overview', Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 0),
+  _Dest('Stock', Icons.inventory_2_outlined, Icons.inventory_2_rounded, 1),
+  _Dest('Forecast', Icons.show_chart_rounded, Icons.show_chart_rounded, 2),
+  _Dest('Plan', Icons.fact_check_outlined, Icons.fact_check_rounded, 3),
+  _Dest('Security', Icons.shield_outlined, Icons.shield_rounded, 4),
+  _Dest('Admin', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded, 5,
+      adminOnly: true),
 ];
 
 /// Phone: bottom NavigationBar. Tablet, desktop and web: NavigationRail.
@@ -110,7 +117,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final shell = widget.shell;
     final c = context.mc;
     final wide = MediaQuery.sizeOf(context).width >= 860;
-    void go(int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex);
+
+    final dests = [
+      for (final d in _allDests)
+        if (!d.adminOnly || canAdminister(user)) d,
+    ];
+    final found = dests.indexWhere((d) => d.branch == shell.currentIndex);
+    final selected = found < 0 ? 0 : found;
+    void go(int i) {
+      final branch = dests[i].branch;
+      shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+    }
+
     final header = _Header(user: user, showBrand: !wide);
 
     if (wide) {
@@ -118,7 +136,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         body: Row(
           children: [
             NavigationRail(
-              selectedIndex: shell.currentIndex,
+              selectedIndex: selected,
               onDestinationSelected: go,
               labelType: NavigationRailLabelType.all,
               backgroundColor: c.surface,
@@ -128,7 +146,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 child: MedivoLogo(size: 44),
               ),
               destinations: [
-                for (final d in _dests)
+                for (final d in dests)
                   NavigationRailDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon, color: c.primary),
@@ -155,10 +173,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
+        selectedIndex: selected,
         onDestinationSelected: go,
         destinations: [
-          for (final d in _dests)
+          for (final d in dests)
             NavigationDestination(
               icon: Icon(d.icon),
               selectedIcon: Icon(d.selectedIcon, color: c.primary),
@@ -236,7 +254,8 @@ class _Header extends ConsumerWidget {
                   children: [
                     Text(user.name, style: TextStyle(color: c.ink, fontWeight: FontWeight.w800)),
                     Text(user.email, style: TextStyle(color: c.muted, fontSize: 12)),
-                    Text(user.tenantName, style: TextStyle(color: c.muted, fontSize: 12)),
+                    Text('${user.tenantName} · ${user.branchSummary}',
+                        style: TextStyle(color: c.muted, fontSize: 12)),
                   ],
                 ),
               ),

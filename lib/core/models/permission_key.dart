@@ -15,6 +15,7 @@ extension RoleKey on Role {
         Role.pharmacist => 'pharmacist',
         Role.purchaser => 'purchaser',
         Role.branchManager => 'branch_manager',
+        Role.admin => 'admin',
       };
 }
 
