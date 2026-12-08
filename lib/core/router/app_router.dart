@@ -10,6 +10,8 @@ import '../../features/auth/splash_page.dart';
 import '../../features/forecast/forecast_page.dart';
 import '../../features/home/home_shell.dart';
 import '../../features/home/overview_page.dart';
+import '../../features/import/data/import_mapping.dart';
+import '../../features/import/import_page.dart';
 import '../../features/plan/plan_page.dart';
 import '../../features/security/security_page.dart';
 import '../../features/stock/stock_page.dart';
@@ -63,6 +65,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/mfa', builder: (context, state) => const MfaPage()),
       GoRoute(path: '/locked', builder: (context, state) => const LockPage()),
+      // Full-screen, outside the tabs.
+      GoRoute(
+        path: '/import',
+        builder: (context, state) =>
+            ImportPage(initialKind: state.extra is DataKind ? state.extra as DataKind : null),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [

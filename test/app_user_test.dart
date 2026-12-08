@@ -36,13 +36,23 @@ void main() {
 
   test('an unknown role is rejected', () {
     expect(
-      () => AppUser.fromAccess(_access('admin', []), email: 'x@medivo.test'),
+      () => AppUser.fromAccess(_access('martian', []), email: 'x@medivo.test'),
       throwsFormatException,
     );
   });
 
+  test('the administrator role is known', () {
+    final user = AppUser.fromAccess(
+      _access('admin', ['manage_people']),
+      email: 'a@medivo.test',
+    );
+    expect(user.role, Role.admin);
+    expect(user.can(Permission.managePeople), isTrue);
+  });
+
   test('roleFromKey maps database names', () {
     expect(roleFromKey('purchaser'), Role.purchaser);
+    expect(roleFromKey('admin'), Role.admin);
     expect(roleFromKey('nope'), isNull);
   });
 

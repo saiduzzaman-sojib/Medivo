@@ -1,5 +1,5 @@
 /// Values come from `--dart-define-from-file=env/dev.json`.
-/// Only the public anon key belongs here. Never the service_role key.
+/// Only the public key belongs here. Never the secret admin key.
 class Env {
   const Env._();
 

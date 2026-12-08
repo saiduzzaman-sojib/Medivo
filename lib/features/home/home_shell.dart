@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../shared/widgets/medivo_logo.dart';
 import '../../shared/widgets/status_chip.dart';
+import '../import/data/import_access.dart';
 import 'offline_banner.dart';
 
 class _Dest {
@@ -224,6 +225,8 @@ class _Header extends ConsumerWidget {
                 ref.read(authControllerProvider.notifier).signOut();
               } else if (v == 'lock') {
                 lockCtl.lock();
+              } else if (v == 'import') {
+                context.push('/import');
               } else if (v == 'theme_dark') {
                 theme.set(ThemeMode.dark);
               } else if (v == 'theme_light') {
@@ -260,6 +263,8 @@ class _Header extends ConsumerWidget {
                 ),
               ),
               const PopupMenuDivider(),
+              if (canImportAnything(user))
+                const PopupMenuItem<String>(value: 'import', child: Text('Import data')),
               if (lock.available)
                 CheckedPopupMenuItem<String>(
                   value: 'bio',
