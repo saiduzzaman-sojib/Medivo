@@ -13,6 +13,8 @@ import '../../features/home/overview_page.dart';
 import '../../features/import/data/import_mapping.dart';
 import '../../features/import/import_page.dart';
 import '../../features/plan/plan_page.dart';
+import '../../features/savings/data/savings_access.dart';
+import '../../features/savings/savings_page.dart';
 import '../../features/security/security_page.dart';
 import '../../features/stock/stock_page.dart';
 import '../auth/auth_controller.dart';
@@ -33,6 +35,8 @@ String? redirectFor(AuthState auth, String location, {bool locked = false}) {
       if (locked) return location == '/locked' ? null : '/locked';
       // The Admin tab exists only for people who may administer.
       if (location == '/admin' && !canAdminister(auth.user)) return '/home';
+      // The savings report adds up every branch, so it is for head-office people.
+      if (location == '/savings' && !canViewSavings(auth.user)) return '/home';
       if (const {'/login', '/splash', '/mfa', '/locked'}.contains(location)) {
         return '/home';
       }
@@ -65,12 +69,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/mfa', builder: (context, state) => const MfaPage()),
       GoRoute(path: '/locked', builder: (context, state) => const LockPage()),
-      // Full-screen, outside the tabs.
+      // Full-screen pages, outside the tabs.
       GoRoute(
         path: '/import',
         builder: (context, state) =>
             ImportPage(initialKind: state.extra is DataKind ? state.extra as DataKind : null),
       ),
+      GoRoute(path: '/savings', builder: (context, state) => const SavingsPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
