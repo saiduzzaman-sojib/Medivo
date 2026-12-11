@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/models/role.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/format.dart';
 import '../../shared/widgets/medivo_card.dart';
 import '../../shared/widgets/status_chip.dart';
 import 'data/stock_models.dart';
+import 'data/validate_selection.dart';
 import 'stock_controller.dart';
 import 'widgets/add_batch_sheet.dart';
 import 'widgets/batch_sheet.dart';
@@ -28,12 +30,14 @@ class StockPage extends ConsumerWidget {
     final async = ref.watch(stockControllerProvider);
     final data = async.valueOrNull;
     final canAdd = user.can(Permission.addBatch);
+    final canValidate = user.can(Permission.validateStock);
+    final waiting = data == null ? 0 : batchesToValidate(data.items).length;
 
     Future<void> reload() async {
       ref.invalidate(freshnessProvider);
+      ref.invalidate(stockControllerProvider);
       try {
-        // ignore: unused_result
-        await ref.refresh(stockControllerProvider.future);
+        await ref.read(stockControllerProvider.future);
       } catch (_) {}
     }
 
@@ -93,6 +97,10 @@ class StockPage extends ConsumerWidget {
           ] else ...[
             _Summary(data: data),
             const SizedBox(height: 14),
+            if (canValidate && waiting > 0) ...[
+              _ValidateCard(count: waiting),
+              const SizedBox(height: 14),
+            ],
             ImportCard(canImport: user.can(Permission.importData)),
             const SizedBox(height: 14),
             const _FreshnessCard(),
@@ -144,6 +152,43 @@ class _Summary extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ValidateCard extends StatelessWidget {
+  const _ValidateCard({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.mc;
+    return MedivoCard(
+      child: Row(
+        children: [
+          Icon(Icons.fact_check_rounded, color: c.secondary, size: 28),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$count batch${count == 1 ? '' : 'es'} waiting for a shelf count',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text('Count them on the shelf, then validate them together.',
+                    style: TextStyle(color: c.muted, fontSize: 12.5, height: 1.35)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => context.push('/validate-stock'),
+            child: const Text('Review'),
+          ),
+        ],
+      ),
     );
   }
 }

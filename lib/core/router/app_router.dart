@@ -17,8 +17,10 @@ import '../../features/savings/data/savings_access.dart';
 import '../../features/savings/savings_page.dart';
 import '../../features/security/security_page.dart';
 import '../../features/stock/stock_page.dart';
+import '../../features/stock/validate_stock_page.dart';
 import '../auth/auth_controller.dart';
 import '../models/admin_access.dart';
+import '../models/role.dart';
 import '../security/app_lock.dart';
 
 /// Decides where a person must be, based on how far they got in signing in
@@ -37,6 +39,10 @@ String? redirectFor(AuthState auth, String location, {bool locked = false}) {
       if (location == '/admin' && !canAdminister(auth.user)) return '/home';
       // The savings report adds up every branch, so it is for head-office people.
       if (location == '/savings' && !canViewSavings(auth.user)) return '/home';
+      // Only people who may validate stock can open the shelf-count page.
+      if (location == '/validate-stock' && !(auth.user?.can(Permission.validateStock) ?? false)) {
+        return '/stock';
+      }
       if (const {'/login', '/splash', '/mfa', '/locked'}.contains(location)) {
         return '/home';
       }
@@ -76,6 +82,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ImportPage(initialKind: state.extra is DataKind ? state.extra as DataKind : null),
       ),
       GoRoute(path: '/savings', builder: (context, state) => const SavingsPage()),
+      GoRoute(path: '/validate-stock', builder: (context, state) => const ValidateStockPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [
